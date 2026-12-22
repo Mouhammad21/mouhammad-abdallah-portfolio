@@ -3,23 +3,29 @@ document.documentElement.classList.add('js');
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Footer year
-document.getElementById('year').textContent = new Date().getFullYear();
+const yearEl = document.getElementById('year');
+if (yearEl) yearEl.textContent = new Date().getFullYear();
 
 // Mobile nav toggle
 const navToggle = document.getElementById('navToggle');
 const primaryNav = document.getElementById('primaryNav');
 
-navToggle.addEventListener('click', () => {
-  const isOpen = primaryNav.classList.toggle('open');
-  navToggle.setAttribute('aria-expanded', String(isOpen));
-});
-
-primaryNav.querySelectorAll('a').forEach((link) => {
-  link.addEventListener('click', () => {
-    primaryNav.classList.remove('open');
-    navToggle.setAttribute('aria-expanded', 'false');
+if (navToggle && primaryNav) {
+  navToggle.addEventListener('click', () => {
+    const isOpen = primaryNav.classList.toggle('open');
+    navToggle.setAttribute('aria-expanded', String(isOpen));
   });
-});
+
+  primaryNav.querySelectorAll('a').forEach((link) => {
+    link.addEventListener('click', () => {
+      primaryNav.classList.remove('open');
+      navToggle.setAttribute('aria-expanded', 'false');
+    });
+  });
+
+  // Nav link stagger index
+  primaryNav.querySelectorAll('a').forEach((a, i) => a.style.setProperty('--n', i));
+}
 
 // Active section highlighting on scroll
 const sections = document.querySelectorAll('main section[id]');
@@ -67,14 +73,15 @@ if ('IntersectionObserver' in window && !reduceMotion) {
 
 // Scroll progress bar + ambient parallax (one rAF-throttled handler)
 const progress = document.getElementById('progress');
+const siteHeader = document.getElementById('site-header');
 const parallaxEls = document.querySelectorAll('[data-parallax]');
 let ticking = false;
 
 const onScroll = () => {
   const max = document.documentElement.scrollHeight - window.innerHeight;
   const y = window.scrollY;
-  document.getElementById('site-header').classList.toggle('scrolled', y > 24);
-  progress.style.transform = `scaleX(${max > 0 ? Math.min(y / max, 1) : 0})`;
+  if (siteHeader) siteHeader.classList.toggle('scrolled', y > 24);
+  if (progress) progress.style.transform = `scaleX(${max > 0 ? Math.min(y / max, 1) : 0})`;
   if (!reduceMotion) {
     parallaxEls.forEach((el) => {
       el.style.translate = `0 ${y * Number(el.dataset.parallax)}px`;
@@ -103,6 +110,55 @@ if (!reduceMotion && window.matchMedia('(hover: hover)').matches) {
     btn.addEventListener('pointerleave', () => { btn.style.transform = ''; });
   });
 }
+
+// Copy buttons in Contact + toast notification
+// Copy buttons in Contact + toast notification
+const toastEl = document.getElementById('toast');
+let toastTimer;
+
+const showToast = (msg) => {
+  if (!toastEl) return;
+  toastEl.textContent = `✓ ${msg}`;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+};
+
+const copyTextFallback = (text) => {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-9999px';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+  } catch {}
+};
+
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest('.contact-pill[data-copy]');
+  if (!btn) return;
+
+  const value = btn.dataset.copy || '';
+  const msg = btn.dataset.label || 'Copied';
+
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(value);
+    } catch {
+      copyTextFallback(value);
+    }
+  } else {
+    copyTextFallback(value);
+  }
+
+  showToast(msg);
+});
 
 // Hero headline: word-by-word rise (skipped with reduced motion)
 const heroName = document.querySelector('.hero-name');
@@ -159,9 +215,6 @@ if ('IntersectionObserver' in window && !reduceMotion) {
   }, { threshold: 0.6 });
   document.querySelectorAll('.stat-num').forEach((el) => counter.observe(el));
 }
-
-// Nav link stagger index
-primaryNav.querySelectorAll('a').forEach((a, i) => a.style.setProperty('--n', i));
 
 // Section titles: split into words for the rise-in reveal
 if (!reduceMotion) {
